@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Human Risk Scanner</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e0f7fa, #80deea);
+            margin: 0;
+            padding: 20px;
+        }
+        h2 { text-align: center; color: #00796b; }
+
+        .form-container { text-align: center; margin-bottom: 30px; }
+        form input, form button { margin: 5px; padding: 8px 12px; border-radius: 6px; border: 1px solid #ccc; }
+        form button { background-color: #00796b; color: white; border: none; cursor: pointer; }
+        form button:hover { background-color: #004d40; }
+
+        table {
+            border-collapse: collapse;
+            width: 95%;
+            margin: auto;
+            background-color: #ffffffcc;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+        th, td { padding: 12px; text-align: center; }
+        th { background-color: #00796b; color: white; }
+
+        .Low { background-color: #c8e6c9; font-weight: bold; }
+        .Medium { background-color: #fff9c4; font-weight: bold; }
+        .High { background-color: #ffcdd2; font-weight: bold; }
+
+        .btn-edit { background-color: #0288d1; color: white; border: none; padding: 6px 12px; border-radius: 5px; cursor: pointer; }
+        .btn-edit:hover { background-color: #01579b; }
+        .btn-delete { background-color: #d32f2f; color: white; border: none; padding: 6px 12px; border-radius: 5px; cursor: pointer; }
+        .btn-delete:hover { background-color: #9a0007; }
+
+        #riskSummary {
+            width: 80%;
+            margin: 40px auto;
+            display: flex;
+            justify-content: space-around;
+            background-color: #ffffffcc;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+        .risk-card {
+            flex: 1;
+            margin: 0 10px;
+            padding: 20px;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            text-align: center;
+            font-size: 18px;
+        }
+        .LowCard { background-color: #43a047; }
+        .MediumCard { background-color: #fbc02d; }
+        .HighCard { background-color: #e53935; }
+    </style>
+</head>
+<body>
+    <h2>Add New User</h2>
+    <div class="form-container">
+        <form method="post" action="/add_user/">
+            <input type="text" name="name" placeholder="Name" required>
+            <input type="number" name="phish_clicks" placeholder="Phishing Clicks" min="0" required>
+            <input type="number" name="training_score" placeholder="Training Score" min="0" max="100" required>
+            <label>MFA Enabled:
+                <input type="checkbox" name="mfa_enabled">
+            </label>
+            <button type="submit">Add User</button>
+        </form>
+    </div>
+
+    <h2>Human Risk Scanner</h2>
+    <table>
+        <tr>
+            <th>Name</th>
+            <th>Phishing Clicks</th>
+            <th>Training Score</th>
+            <th>MFA Enabled</th>
+            <th>Risk Score</th>
+            <th>Risk Level</th>
+            <th>Actions</th>
+        </tr>
+        {% for user in users %}
+        <tr class="{{ user.risk_level }}">
+            <td>{{ user.name }}</td>
+            <td>{{ user.phish_clicks }}</td>
+            <td>{{ user.training_score }}</td>
+            <td>{{ "Yes" if user.mfa_enabled else "No" }}</td>
+            <td>{{ user.risk_score }}</td>
+            <td>{{ user.risk_level }}</td>
+            <td>
+                <a href="/edit_user/{{ user.id }}" class="btn-edit">Edit</a>
+                <button type="button" class="btn-delete" onclick="confirmDelete({{ user.id }}, this)">Delete</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <div id="riskSummary">
+        <div class="risk-card LowCard">
+            Low: {{ users | selectattr("risk_level", "equalto", "Low") | list | length }}
+        </div>
+        <div class="risk-card MediumCard">
+            Medium: {{ users | selectattr("risk_level", "equalto", "Medium") | list | length }}
+        </div>
+        <div class="risk-card HighCard">
+            High: {{ users | selectattr("risk_level", "equalto", "High") | list | length }}
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        function confirmDelete(userId, btn) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    fetch("/delete_user/" + userId, { method: "POST" })
+                        .then(res => res.json())
+                        .then(data => {
+                            if(data.status === "success"){
+                                // Remove the row from table
+                                btn.closest('tr').remove();
+                                Swal.fire('Deleted!', 'User has been deleted.', 'success');
+                            } else {
+                                Swal.fire('Error', data.message, 'error');
+                            }
+                        });
+                }
+            });
+        }
+    </script>
+</body>
+</html>
